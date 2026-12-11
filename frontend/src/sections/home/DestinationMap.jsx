@@ -1,18 +1,21 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { MAP_H, MAP_W, SRI_LANKA_PATH, project } from '@/utils/geo'
 import { DISTRICTS, districtAt } from '@/utils/districts'
+import RailNav from '@/components/ui/RailNav'
 
 const LABEL_GAP = 27 // min vertical distance between labels on one side (viewBox units)
 
 /**
  * Place labels left/right of their point and push them apart vertically so they never overlap.
  * Returns points with { side, ly } (label y in viewBox units).
+ * `inward` (phones): labels point towards the island's centre so they don't run off the screen edge.
  */
-function layoutLabels(points) {
+function layoutLabels(points, inward = false) {
+  const sideOf = (p) => ((p.pos.x < MAP_W * 0.5) !== inward ? 'left' : 'right')
   const out = []
   for (const side of ['left', 'right']) {
     const group = points
-      .filter((p) => (p.pos.x < MAP_W * 0.5 ? 'left' : 'right') === side)
+      .filter((p) => sideOf(p) === side)
       .sort((a, b) => a.pos.y - b.pos.y)
     let prev = -Infinity
     const placed = group.map((p) => {
@@ -34,6 +37,19 @@ function layoutLabels(points) {
 
 const pct = (v, total) => `${(v / total) * 100}%`
 
+const NARROW = '(max-width: 640px)'
+function useMedia(query) {
+  const [match, setMatch] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const on = () => setMatch(mq.matches)
+    on()
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [query])
+  return match
+}
+
 /**
  * "Discover your perfect destination": theme cards around an illustrated Sri Lanka map.
  * Hovering, focusing or tapping a card reveals that theme's destination points.
@@ -43,6 +59,8 @@ export default function DestinationMap({ themes = [], destinations = [], selecte
   const [active, setActive] = useState(null)
   const [hover, setHover] = useState(null)
   const [focusId, setFocusId] = useState(null)
+  const railRef = useRef(null)
+  const narrow = useMedia(NARROW)
 
   useEffect(() => {
     if (!active && themes.length) setActive(themes[0].slug)
@@ -71,7 +89,7 @@ export default function DestinationMap({ themes = [], destinations = [], selecte
   const current = hover ?? active
   const focusPoint = focusId ? points.find((p) => p.id === focusId) : null
   const shown = focusPoint ? [focusPoint] : points.filter((p) => p.themes?.includes(current))
-  const labelled = layoutLabels(shown)
+  const labelled = layoutLabels(shown, narrow)
   const shownIds = new Set(shown.map((p) => p.id))
   const litDistricts = new Set(shown.map((p) => p.district).filter(Boolean))
   const currentTheme = themes.find((t) => t.slug === current)
@@ -118,9 +136,8 @@ export default function DestinationMap({ themes = [], destinations = [], selecte
           <p className="lead-muted">Hover or tap a travel style to see where it takes you on the island.</p>
         </div>
 
+        {/* desktop: cards | map | cards (grid areas); tablet/phone: map, then all cards in one swipe row */}
         <div className="explore-grid">
-          <div className="theme-col theme-col-left">{left.map(card)}</div>
-
           <div className="lk-map-wrap reveal">
             <div className="lk-map" id="lk-map">
               <svg className="lk-svg" viewBox={`0 0 ${MAP_W} ${MAP_H}`} aria-hidden="true" focusable="false">
@@ -205,8 +222,12 @@ export default function DestinationMap({ themes = [], destinations = [], selecte
             )}
           </div>
 
-          <div className="theme-col theme-col-right">{right.map(card)}</div>
+          <div className="theme-rail rail-m" ref={railRef}>
+            <div className="theme-col theme-col-left">{left.map(card)}</div>
+            <div className="theme-col theme-col-right">{right.map(card)}</div>
+          </div>
         </div>
+        <RailNav railRef={railRef} label="travel style" items=".theme-card" className="on-light" />
       </div>
     </section>
   )

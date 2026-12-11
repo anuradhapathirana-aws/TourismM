@@ -29,7 +29,10 @@ export default function Home() {
   const [selected, setSelected] = useState(null)
   const showOnMap = (id) => {
     setSelected((s) => ({ id, n: (s?.n || 0) + 1 }))
-    document.getElementById('map')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    // land on the map itself (it fills one screen); the section title scrolls out above it
+    const area = document.querySelector('#map .explore-grid') || document.getElementById('map')
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    area?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
   }
 
   return (

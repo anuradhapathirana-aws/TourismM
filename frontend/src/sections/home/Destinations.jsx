@@ -1,7 +1,13 @@
+import { useRef } from 'react'
 import SectionHeading from '@/components/ui/SectionHeading'
+import RailNav from '@/components/ui/RailNav'
 
-/** Destination mosaic. Clicking a card shows that place on the map below. */
+/**
+ * Destination mosaic (desktop: 2-row mosaic that fits one screen; tablet/phone: swipe row).
+ * Clicking a card shows that place on the map below.
+ */
 export default function Destinations({ items = [], onSelect }) {
+  const railRef = useRef(null)
   return (
     <section className="section section-dark" id="destinations">
       <div className="container">
@@ -12,7 +18,7 @@ export default function Destinations({ items = [], onSelect }) {
           highlight="island"
           sub="Ancient cities, misty mountains, wild national parks and endless beaches, all within a few hours’ drive."
         />
-        <div className="dest-grid">
+        <div className="dest-grid rail-m" ref={railRef}>
           {items.map((d, i) => (
             <button
               key={d.id}
@@ -31,6 +37,7 @@ export default function Destinations({ items = [], onSelect }) {
             </button>
           ))}
         </div>
+        <RailNav railRef={railRef} label="destination" />
       </div>
     </section>
   )

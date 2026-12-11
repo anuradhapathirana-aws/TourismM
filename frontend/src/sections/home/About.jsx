@@ -32,7 +32,7 @@ export default function About() {
             Our multilingual chauffeur-guides, comfortable air-conditioned vehicles and 24/7 support
             mean you can simply relax and enjoy the island.
           </p>
-          <ul className="check-list">
+          <ul className="check-list two-col">
             {POINTS.map((p) => <li key={p}><i className="bi bi-check2-circle" aria-hidden="true" />{p}</li>)}
           </ul>
           <div className="about-cta">

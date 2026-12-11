@@ -1,5 +1,7 @@
+import { useRef } from 'react'
 import { useSite } from '@/context/SiteContext'
 import { useCountUp } from '@/hooks/useCountUp'
+import RailNav from '@/components/ui/RailNav'
 
 const FEATURES = [
   { icon: 'bi-gem', title: 'Tailor-made', text: 'Every itinerary designed around your interests, pace and budget.' },
@@ -22,6 +24,7 @@ function Stat({ value, label }) {
 export default function WhyUs() {
   const { stats, founded } = useSite()
   const years = Math.max(1, new Date().getFullYear() - founded)
+  const railRef = useRef(null)
 
   return (
     <section className="section section-light why">
@@ -40,14 +43,17 @@ export default function WhyUs() {
             <Stat value={years} label="Years of service" />
           </div>
         </div>
-        <div className="feature-cards">
-          {FEATURES.map((f) => (
-            <div className="feature reveal" key={f.title}>
-              <i className={`bi ${f.icon}`} aria-hidden="true" />
-              <h3>{f.title}</h3>
-              <p>{f.text}</p>
-            </div>
-          ))}
+        <div className="why-features">
+          <div className="feature-cards rail-m" ref={railRef}>
+            {FEATURES.map((f) => (
+              <div className="feature reveal" key={f.title}>
+                <i className={`bi ${f.icon}`} aria-hidden="true" />
+                <h3>{f.title}</h3>
+                <p>{f.text}</p>
+              </div>
+            ))}
+          </div>
+          <RailNav railRef={railRef} label="reason" className="on-light" />
         </div>
       </div>
     </section>

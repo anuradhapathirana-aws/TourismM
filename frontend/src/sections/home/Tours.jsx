@@ -4,7 +4,7 @@ import SectionHeading from '@/components/ui/SectionHeading'
 import TourBrowser from '@/components/ui/TourBrowser'
 import PlanJourneyButton from '@/components/journey/PlanJourneyButton'
 
-/** Home: featured tours only. "Show more tours" opens the full list at /tours. */
+/** Home: featured tours in one swipeable row (fits one screen). "Show more tours" opens the full list at /tours. */
 const FALLBACK_COUNT = 6
 
 export default function Tours({ tours = [], categories = [] }) {
@@ -15,20 +15,19 @@ export default function Tours({ tours = [], categories = [] }) {
   }, [tours])
 
   return (
-    <section className="section section-dark" id="tours">
+    <section className="section section-dark home-tours" id="tours">
       <div className="container">
         <SectionHeading center eyebrow="Tour packages" title="Discover Sri Lanka" highlight="your way" />
-        <TourBrowser tours={featured} categories={categories} />
-        {tours.length > 0 && (
-          <div className="center tours-more">
-            <Link className="btn btn-ghost" to="/tours">
+        <TourBrowser tours={featured} categories={categories} rail>
+          <p className="muted-note">
+            Don’t see quite what you want? <PlanJourneyButton />
+          </p>
+          {tours.length > 0 && (
+            <Link className="btn btn-ghost btn-sm tours-more" to="/tours">
               Show more tours <i className="bi bi-arrow-right" aria-hidden="true" />
             </Link>
-          </div>
-        )}
-        <p className="center muted-note">
-          Don’t see quite what you want? <PlanJourneyButton />
-        </p>
+          )}
+        </TourBrowser>
       </div>
     </section>
   )

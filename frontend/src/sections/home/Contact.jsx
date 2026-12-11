@@ -21,7 +21,7 @@ export default function Contact({ tours = [] }) {
           </ul>
         </div>
         <div className="cta-form reveal">
-          <InquiryForm tours={tours} />
+          <InquiryForm tours={tours} compact />
         </div>
       </div>
     </section>
