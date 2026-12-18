@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Resources\InquiryResource;
 
 use App\Enums\InquiryStatus;
+use App\Filament\Resources\BookletResource;
+use App\Models\Booklet;
 use App\Models\Inquiry;
 use App\Support\Validation\InquiryRules;
 use Filament\Actions\Action as PageAction;
@@ -104,6 +106,27 @@ final class InquiryActions
             ->visible(fn (Inquiry $record) => ! $record->trashed() && $record->assigned_to !== auth()->id())
             ->authorize(fn (Inquiry $record) => auth()->user()?->can('update', $record))
             ->action(fn (Inquiry $record) => self::assignToMe($record));
+    }
+
+    /** Opens "Create booklet" with this inquiry (and its tour, if any) already picked. */
+    public static function pageCreateBooklet(): PageAction
+    {
+        return PageAction::make('createBooklet')->label('Create booklet')
+            ->icon('heroicon-o-book-open')->color('primary')
+            ->url(fn (Inquiry $record) => BookletResource::getUrl('create', ['inquiry' => $record->id]))
+            ->visible(fn (Inquiry $record) => ! $record->trashed())
+            ->authorize(fn () => auth()->user()?->can('create', Booklet::class));
+    }
+
+    /** "Booklets (2)": the booklets already made for this inquiry. */
+    public static function pageBooklets(): PageAction
+    {
+        return PageAction::make('booklets')
+            ->label(fn (Inquiry $record) => 'Booklets ('.$record->booklets()->count().')')
+            ->icon('heroicon-o-rectangle-stack')->color('gray')
+            ->url(fn (Inquiry $record) => BookletResource::getUrl('index', ['tableFilters' => ['inquiry' => ['value' => $record->id]]]))
+            ->visible(fn (Inquiry $record) => $record->booklets()->exists())
+            ->authorize(fn () => auth()->user()?->can('viewAny', Booklet::class));
     }
 
     public static function pageWhatsApp(): PageAction

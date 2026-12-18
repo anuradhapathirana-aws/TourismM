@@ -118,6 +118,12 @@ final class Inquiry extends Model
         return $this->belongsToMany(Activity::class)->withPivot('sort_order')->orderByPivot('sort_order');
     }
 
+    /** Journey booklets prepared for this request, newest first. */
+    public function booklets(): HasMany
+    {
+        return $this->hasMany(Booklet::class)->latest('id');
+    }
+
     /** Staff notes and status changes, newest first. */
     public function timeline(): HasMany
     {

@@ -41,6 +41,8 @@ final class ViewInquiry extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            InquiryActions::pageCreateBooklet(),
+            InquiryActions::pageBooklets(),
             InquiryActions::pageWhatsApp(),
             InquiryActions::pageEmail(),
             InquiryActions::pageAssignToMe(),

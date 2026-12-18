@@ -19,15 +19,15 @@ final class Permissions
     public const ACTIONS = ['view', 'create', 'update', 'delete', 'restore', 'force-delete'];
 
     /** Resource keys (permission prefix). */
-    public const RESOURCES = ['inquiries', 'guests', 'cities', 'destinations', 'tour-categories', 'tours', 'activities', 'themes', 'place-types', 'districts', 'provinces', 'users'];
+    public const RESOURCES = ['inquiries', 'guests', 'booklets', 'booklet-template', 'cities', 'destinations', 'tour-categories', 'tours', 'activities', 'themes', 'place-types', 'districts', 'provinces', 'users'];
 
     /** @return array<string, list<string>> role => resource keys it fully manages */
     public static function roles(): array
     {
         return [
-            self::SUPER_ADMIN => self::RESOURCES, // also bypasses every check via Gate::before
+            self::SUPER_ADMIN => self::RESOURCES, // also bypasses every check via Gate::before (only role with booklet-template)
             self::CONTENT_EDITOR => ['cities', 'destinations', 'tour-categories', 'tours', 'activities', 'themes', 'place-types'],
-            self::INQUIRY_MANAGER => ['inquiries', 'guests'],
+            self::INQUIRY_MANAGER => ['inquiries', 'guests', 'booklets'],
         ];
     }
 

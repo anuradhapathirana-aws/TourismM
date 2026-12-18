@@ -8,10 +8,13 @@ const Home = lazy(() => import('@/pages/Home'))
 const ToursPage = lazy(() => import('@/pages/Tours'))
 const TourDetail = lazy(() => import('@/pages/TourDetail'))
 const NotFound = lazy(() => import('@/pages/NotFound'))
+const Booklet = lazy(() => import('@/pages/Booklet'))
 
 export default function App() {
   return (
     <Routes>
+      {/* A guest's private journey booklet: its own slim document layout, no site header/footer */}
+      <Route path="booklet/:token" element={<Suspense fallback={<PageLoader />}><Booklet /></Suspense>} />
       <Route element={<Layout />}>
         <Route index element={<Suspense fallback={<PageLoader />}><Home /></Suspense>} />
         <Route path="tours" element={<Suspense fallback={<PageLoader />}><ToursPage /></Suspense>} />

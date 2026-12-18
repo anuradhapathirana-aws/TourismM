@@ -131,6 +131,25 @@ Indexes: `(status, is_featured)`, `(city_id, status)`, `(latitude, longitude)`.
 | destination_inquiry / activity_inquiry | PK(inquiry_id, x_id) · sort_order · both FKs cascadeOnDelete |
 | inquiry_notes | inquiry_id FK cascade · user_id FK nullOnDelete · status_from · status_to · body |
 
+### Journey booklets module (2026-12-12)
+A personalised tour plan for one guest, opened through a private link (website page `/booklet/:token`) with a
+"Download PDF" button. A booklet is a **snapshot**: `App\Services\BookletBuilder` copies days, places, activities,
+prices and photos from a Tour (or spreads the places/activities a guest picked over the trip dates, or starts blank),
+plus the house defaults from `booklet_templates`. Later tour edits never change a booklet a guest already has.
+
+| table | key columns |
+|---|---|
+| booklet_templates | one row: welcome_note · good_to_know · terms (rich, purified) · sign_off(150) · valid_days · sections(json) |
+| booklets | reference(20) unique `BK-YYMM-#####` · token(64) **unique, hidden** (48 random chars) · tour_id / inquiry_id / guest_id / consultant_id / created_by FKs nullOnDelete · title(150) · subtitle · prepared_for · travellers · pax · start_date · welcome_note · highlights/inclusions/exclusions(json) · price_note · valid_until · good_to_know · terms · sections(json, `BookletSection`) · status (`draft`/`shared`) · shared_at · expires_at · view_count · first/last_viewed_at · softDeletes |
+| booklet_days | same columns as tour_days + media `image` |
+| booklet_day_destination / activity_booklet_day | PK(booklet_day_id, x_id) · sort_order · FKs cascadeOnDelete |
+| booklet_prices | label(120) · unit (`per_person`/`total`) · amount(10,2) · sort_order |
+
+Rules: `BookletRules` (start step, editor, price lines, template; days reuse `TourRules::dayRules()`).
+Permissions: `booklets` (inquiry-manager + super-admin), `booklet-template` (super-admin only).
+Side effects in the model: token + reference on create; `guest_id` follows `inquiry_id`; status → shared sets
+`shared_at` and writes an inquiry timeline line. Creating one from an inquiry also logs a timeline line.
+
 Option values (airports, occasions, hotels, meals, vehicles, budgets, languages, referrals, contact methods) live in
 `config/inquiries.php`, not in tables: they are fixed choices with labels, validated with `Rule::in`. Move one to a
 table only if the owner needs to edit it in the admin. Pace reuses the `TourPace` enum.
@@ -236,6 +255,7 @@ without changes. Responses are wrapped in `{ "data": … }` (the frontend alread
 | 2 | Tours ✅ (categories, day-by-day itinerary linked to destinations and the activities library, group-size prices). Next: map picker in the admin form, Guides |
 | 3 | Custom tour inquiries ✅ (POST `/journey-requests`, guests, inbox tabs, timeline, assign, quick status, WhatsApp/email shortcuts). Next: email alert to staff on new inquiry (queued), package enquiry form as `type=package`, dashboard widget, Testimonials, FAQs |
 | 4 | Site settings (contact, stats, hero video upload), activity log/audit trail, sitemap |
+| Booklets | 1 ✅ tables, BookletBuilder, admin editor, template settings, Create-booklet buttons on Inquiry/Tour. 2 ✅ `GET /booklets/{token}` (no-store, noindex, 20/min, 410 when expired, signed admin preview for drafts) + React `/booklet/:token` page with A4 print styles. 3 ✅ Browsershot PDF of the website page (queued `GenerateBookletPdf`, private disk, fingerprint-checked so a stale file is never served, revision in the file name) + `GET /booklets/{token}/pdf` + admin download/Make PDF. 4: view tracking → timeline, WhatsApp share, reset link |
 
 ## 9. Running it
 
@@ -268,3 +288,10 @@ and sessions/cache used the database driver. Fixes applied:
 
 Before go-live: `APP_ENV=production`, `APP_DEBUG=false` (debug pages leak stack traces and env values),
 `LOG_LEVEL=warning`, HTTPS, `expose_php=Off`.
+
+**Booklet PDFs (VPS):** in `backend/` run `npm ci` (installs puppeteer), then either `npx puppeteer browsers install chrome`
+or install Chromium and set `BROWSERSHOT_CHROME_PATH`. Ubuntu also needs Chrome's shared libraries and fonts
+(`apt install chromium fonts-liberation` covers both). Set `BOOKLET_RENDER_URL` when the server reaches the website by
+another address than guests do, and `BROWSERSHOT_NO_SANDBOX=true` only if PHP runs as root. A queue worker must be running
+(`php artisan queue:work`, Supervisor). Check it once: share a booklet, wait a minute, the Sharing panel shows
+"PDF: Ready · revision 1"; a failure shows its reason there (also in `storage/logs`).

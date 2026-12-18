@@ -86,29 +86,11 @@ final class TourResource extends JsonResource
                 'overnight' => $day->overnightCity ? ['name' => $day->overnightCity->name, 'slug' => $day->overnightCity->slug] : null,
                 'hotel' => $day->hotel,
                 'meals' => collect($day->meals ?? [])->map(fn (string $m) => Meal::tryFrom($m)?->value)->filter()->values(),
-                'activities' => $day->activities->map(fn (Activity $activity) => [
-                    'id' => $activity->id,
-                    'slug' => $activity->slug,
-                    'name' => $activity->name,
-                    'description' => $activity->description,
-                    'image' => $activity->imageUrl('images', 'card'),
-                    'thumb' => $activity->imageUrl('images', 'thumb'),
-                ])->values(),
+                'activities' => $day->activities->map(fn (Activity $activity) => self::activityData($activity))->values(),
                 'distanceKm' => $day->distance_km,
                 'driveHours' => $day->drive_hours,
                 'image' => $day->imageUrl('image', 'card'),
-                'destinations' => $day->destinations->map(fn (Destination $point) => [
-                    'id' => $point->id,
-                    'slug' => $point->slug,
-                    'name' => $point->name,
-                    'lat' => $point->latitude,
-                    'lng' => $point->longitude,
-                    'category' => $point->placeType?->name,
-                    'city' => $point->city?->name,
-                    'description' => $point->summary,
-                    'image' => $point->imageUrl('cover', 'card'),
-                    'thumb' => $point->imageUrl('cover', 'thumb'),
-                ])->values(),
+                'destinations' => $day->destinations->map(fn (Destination $point) => self::pointData($point))->values(),
             ])->values(),
             'gallery' => $this->getMedia('gallery')->map(fn ($m) => [
                 'thumb' => $this->mediaUrl($m, 'thumb'),
@@ -118,6 +100,36 @@ final class TourResource extends JsonResource
             'metaTitle' => $this->meta_title,
             'metaDescription' => $this->meta_description,
             'published' => $this->status === TourStatus::Published,
+        ];
+    }
+
+    /** An itinerary activity (tour days and booklet days share this shape). @return array<string, mixed> */
+    public static function activityData(Activity $activity): array
+    {
+        return [
+            'id' => $activity->id,
+            'slug' => $activity->slug,
+            'name' => $activity->name,
+            'description' => $activity->description,
+            'image' => $activity->imageUrl('images', 'card'),
+            'thumb' => $activity->imageUrl('images', 'thumb'),
+        ];
+    }
+
+    /** A destination point on an itinerary day (route-map pin + popup). @return array<string, mixed> */
+    public static function pointData(Destination $point): array
+    {
+        return [
+            'id' => $point->id,
+            'slug' => $point->slug,
+            'name' => $point->name,
+            'lat' => $point->latitude,
+            'lng' => $point->longitude,
+            'category' => $point->placeType?->name,
+            'city' => $point->city?->name,
+            'description' => $point->summary,
+            'image' => $point->imageUrl('cover', 'card'),
+            'thumb' => $point->imageUrl('cover', 'thumb'),
         ];
     }
 }

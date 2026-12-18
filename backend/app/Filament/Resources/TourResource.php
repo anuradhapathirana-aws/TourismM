@@ -7,6 +7,7 @@ namespace App\Filament\Resources;
 use App\Enums\TourStatus;
 use App\Filament\Resources\TourResource\Pages;
 use App\Filament\Resources\TourResource\TourForm;
+use App\Models\Booklet;
 use App\Models\Tour;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
@@ -66,6 +67,7 @@ final class TourResource extends Resource
                 Tables\Actions\EditAction::make(),
                 ...self::publishActions(),
                 self::duplicateAction(),
+                self::bookletAction(),
                 Tables\Actions\DeleteAction::make(),
                 Tables\Actions\RestoreAction::make(),
                 Tables\Actions\ForceDeleteAction::make(),
@@ -135,6 +137,19 @@ final class TourResource extends Resource
                 Notification::make()->success()->title('Draft copy created.')->send();
                 $action->redirect(self::getUrl('edit', ['record' => $copy]));
             });
+    }
+
+    /** Opens "Create booklet" with this tour picked (copy it into a guest's personalised booklet). */
+    public static function bookletAction(): Tables\Actions\Action
+    {
+        return Tables\Actions\Action::make('booklet')
+            ->icon('heroicon-o-book-open')
+            ->color('gray')
+            ->iconButton()
+            ->tooltip('Create a guest booklet from this tour')
+            ->url(fn (Tour $record) => BookletResource::getUrl('create', ['tour' => $record->id]))
+            ->visible(fn (Tour $record) => ! $record->trashed())
+            ->authorize(fn () => auth()->user()?->can('create', Booklet::class));
     }
 
     public static function getEloquentQuery(): Builder

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\ActivityController;
+use App\Http\Controllers\Api\V1\BookletController;
 use App\Http\Controllers\Api\V1\CityController;
 use App\Http\Controllers\Api\V1\DestinationController;
 use App\Http\Controllers\Api\V1\JourneyRequestController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\Api\V1\PlaceTypeController;
 use App\Http\Controllers\Api\V1\ThemeController;
 use App\Http\Controllers\Api\V1\TourCategoryController;
 use App\Http\Controllers\Api\V1\TourController;
+use App\Http\Middleware\NoIndex;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -27,6 +29,19 @@ Route::get('cities/{slug}', [CityController::class, 'show'])->where('slug', '[a-
 
 Route::get('destinations', [DestinationController::class, 'index']);
 Route::get('destinations/{slug}', [DestinationController::class, 'show'])->where('slug', '[a-z0-9-]+');
+
+/*
+| A guest's private journey booklet (website /booklet/:token). Never cached or indexed (NoIndex sends no-store),
+| own rate limit so tokens cannot be guessed by brute force. Drafts open only with a signed admin preview link.
+*/
+Route::get('booklets/{token}', [BookletController::class, 'show'])
+    ->where('token', '[A-Za-z0-9]{20,64}')
+    ->middleware(['throttle:booklets', NoIndex::class])
+    ->name('booklets.show');
+Route::get('booklets/{token}/pdf', [BookletController::class, 'pdf'])
+    ->where('token', '[A-Za-z0-9]{20,64}')
+    ->middleware(['throttle:booklets', NoIndex::class])
+    ->name('booklets.pdf');
 
 /*
 | The only write endpoint: "Build your own journey" requests from the website.

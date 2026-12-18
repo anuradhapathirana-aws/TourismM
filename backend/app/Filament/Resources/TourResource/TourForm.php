@@ -11,6 +11,7 @@ use App\Filament\Support\AdminUi;
 use App\Filament\Support\FormRules;
 use App\Filament\Support\ImageFields;
 use App\Models\Activity;
+use App\Models\BookletDay;
 use App\Models\Destination;
 use App\Models\Tour;
 use App\Models\TourDay;
@@ -221,8 +222,8 @@ final class TourForm
             ]);
     }
 
-    /** Points visited this day; the order picked = visit order (saved to the pivot's sort_order). */
-    private static function pointsSelect(array $day): Select
+    /** Points visited this day; the order picked = visit order (saved to the pivot's sort_order). Shared with booklet days. */
+    public static function pointsSelect(array $day): Select
     {
         $label = fn (Destination $point): string => $point->name.' · '.($point->city?->name ?? '—');
 
@@ -251,15 +252,15 @@ final class TourForm
             ->rules($day['destination_ids'])
             ->nestedRecursiveRules($day['destination_ids.*'])
             ->dehydrated(false)
-            ->saveRelationshipsUsing(function (TourDay $record, ?array $state): void {
+            ->saveRelationshipsUsing(function (TourDay|BookletDay $record, ?array $state): void {
                 $record->destinations()->sync(
                     collect($state ?? [])->values()->mapWithKeys(fn ($id, int $i) => [(int) $id => ['sort_order' => $i + 1]])->all()
                 );
             });
     }
 
-    /** Activities from the library (Tours → Activities), searchable; "+" adds a new one without leaving the tour. */
-    private static function activitiesSelect(array $day): Select
+    /** Activities from the library (Tours → Activities), searchable; "+" adds a new one without leaving the tour. Shared with booklet days. */
+    public static function activitiesSelect(array $day): Select
     {
         $options = fn ($query): array => $query->pluck('name', 'id')->all();
 
@@ -290,7 +291,7 @@ final class TourForm
                 ->modalHeading('New activity')
                 ->visible(fn (): bool => (bool) auth()->user()?->can('create', Activity::class)))
             ->dehydrated(false)
-            ->saveRelationshipsUsing(function (TourDay $record, ?array $state): void {
+            ->saveRelationshipsUsing(function (TourDay|BookletDay $record, ?array $state): void {
                 $record->activities()->sync(
                     collect($state ?? [])->values()->mapWithKeys(fn ($id, int $i) => [(int) $id => ['sort_order' => $i + 1]])->all()
                 );

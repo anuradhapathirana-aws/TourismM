@@ -9,7 +9,7 @@ Marketing website for **Lean Global Travel & Tourism**, a Sri Lanka private-tour
 | Part | Status | Location |
 |------|--------|----------|
 | Frontend: React 19 + Vite 6 SPA | **Built** | `frontend/` |
-| Backend + admin: Laravel 12 API + Filament 3 admin | **Phase 1 + Tours + Inquiries built** (custom tour inquiries inbox + guests; tours + tour categories + activities library; locations: cities, destination points, map themes, place types; users/roles) | `backend/` |
+| Backend + admin: Laravel 12 API + Filament 3 admin | **Phase 1 + Tours + Inquiries + Booklets (admin) built** (custom tour inquiries inbox + guests; journey booklets; tours + tour categories + activities library; locations: cities, destination points, map themes, place types; users/roles) | `backend/` |
 
 **Backend architecture, schema, validation, security and roadmap: [`docs/backend-architecture.md`](docs/backend-architecture.md).** Read it before backend work.
 The frontend fetches only the modules listed in `LIVE_MODULES` (`frontend/src/services/api.js`) from the API.
@@ -18,7 +18,7 @@ Everything else (guides, testimonials, FAQs, settings, the short tour enquiry fo
 ### Backend essentials
 - **Private admin:** served only at `/{ADMIN_PATH}` (`backend/.env`). Never link to it from the website, never use `/admin`.
   Create users with `php artisan make:admin` (no public registration).
-- **Roles:** `super-admin` (everything), `content-editor` (locations), `inquiry-manager` (inquiries + guests). Catalogue: `app/Support/Permissions.php`.
+- **Roles:** `super-admin` (everything, incl. the booklet template), `content-editor` (locations, tours), `inquiry-manager` (inquiries, guests, booklets). Catalogue: `app/Support/Permissions.php`.
   Each model has a policy that extends `ResourcePolicy`.
 - **Validation:** one rule set per entity in `app/Support/Validation/*Rules.php`, used by the Filament forms (via `FormRules::for`) and tests.
   Never write field rules in only one place. Coordinates are limited to Sri Lanka by `config/locations.php`.
@@ -32,6 +32,20 @@ Everything else (guides, testimonials, FAQs, settings, the short tour enquiry fo
   *─* destinations / activities (ordered pivots) · 1─* `inquiry_notes` (timeline). Option lists for the trip fields live in
   `config/inquiries.php` and must match `frontend/src/components/journey/journeyOptions.js`. Website intake: `App\Services\InquiryIntake`.
   Every status change writes a timeline row from the `Inquiry` model itself (set `$inquiry->statusNote` first to attach a note).
+- **Journey booklets:** a personalised plan per guest, built by `App\Services\BookletBuilder` as a *snapshot* (copied from a tour,
+  from the guest's request, or blank; never re-linked to the tour). Admin: Inquiries → Journey booklets, "Create booklet" buttons on
+  Inquiry and Tour pages (`/booklets/create?inquiry=&tour=`), house defaults on Settings → Booklet template (super-admin).
+  Guest link = `config('booklets.public_url')/{token}` (`BOOKLET_URL`). The token is secret: `$hidden`, never in logs or API lists.
+  Guest page: `GET /booklets/{token}` → website `/booklet/:token` (shared + not expired only; drafts open with the admin
+  "Preview" button's signed link, valid 1 h). That route is `no-store` + `noindex` (never shared-cached: `PublicApiCache` skips
+  `no-store` answers) and limited to 20 req/min per IP.
+  **PDF** (`App\Services\BookletPdf`): headless Chrome (Browsershot + puppeteer in `backend/node_modules`) prints the website
+  page `/booklet/{token}?pdf=1` (15-min signed link; the page sets `window.bookletReady` once photos/fonts load) to A4 on the
+  queue (`GenerateBookletPdf`, one pending job per booklet). Shared booklets get a new revision after every admin save, on
+  sharing, and when a guest opens a stale one. Stored on the private `local` disk, served only by `GET /booklets/{token}/pdf`
+  while its fingerprint (sha1 of the guest JSON) still matches; `pdfUrl` is null otherwise and the button falls back to print.
+  Chrome errors are stored/logged without the token. Tests run with `BOOKLET_PDF=false` and fake the renderer.
+  Admin: "PDF r#" download + "Make PDF" buttons, PDF status in the Sharing panel. Phase 4 (view tracking) is planned.
 - **Filament gotcha:** closures get their arguments injected by *name*. Use `$query`, `$record`, `$get`, `$state`, never `$q` or `$d`.
 - **New module checklist:** migration → model (+ traits) → `*Rules` → Policy + `Permissions::RESOURCES` → seeder → Filament Resource (follow "Admin UI" below) → API Resource/controller/route → tests → add to `LIVE_MODULES`.
 
@@ -105,7 +119,10 @@ components/ui/           SectionHeading, TourCard, TourBrowser, InquiryForm, Pag
                          black/gold SL map; hover/focus/tap a pin → popup with photo + details)
 sections/home/           one file per home-page section (Hero, About, Destinations, WhyUs,
                          MeetGuides, DestinationMap, Tours, Testimonials, Faq, Contact)
-pages/                   Home, Tours (/tours, ?category=slug), TourDetail (/tours/:slug), NotFound
+pages/                   Home, Tours (/tours, ?category=slug), TourDetail (/tours/:slug), NotFound,
+                         Booklet (/booklet/:token: a guest's private journey booklet, outside the site Layout)
+components/booklet/      BookletView (chapters: cover, welcome, at a glance + route map, day by day, stays, investment,
+                         good to know, terms, next step; A4 print styles = "Download PDF" until the server PDF exists)
 styles/global.css        all styles, design tokens in :root
 assets/images/           LG.jpeg (original logo), LG-crop.jpg (used in header/footer), LG-mark.jpg
 ```
@@ -206,6 +223,8 @@ Field names below are what the frontend expects (camelCase). Map snake_case colu
 | GET | `/faqs` | `[{ id, question, answer }]` |
 | GET ✅ | `/activities` | `[{ id, slug, name }]` active activities in admin sort order (choices in the "Build your own journey" popup) |
 | POST ✅ | `/journey-requests` | "Build your own journey" popup (`components/journey/`). Body (snake_case): `arrival_date, arrival_time, departure_date, flexible_dates, arrival_airport, occasion, pace, men, women, children, child_ages[], accommodation, rooms, meal_plan, vehicle, guide_language, budget, dietary, accessibility, destination_ids[], activity_ids[], notes, name, email, phone, country, contact_method, referral, website` (honeypot). Option values are listed in `journeyOptions.js`. → 201, or 422 `{ errors }` (`child_ages.N` maps to that child's field), 429 when over the limit. 201 body: `{ data: { reference } }`, shown to the guest. Rules: `InquiryRules::website()`; option keys: `config/inquiries.php` |
+| GET ✅ | `/booklets/{token}/pdf` | The booklet's PDF (attachment, `no-store`, noindex), same access rules as below; 404 while it is being remade. The JSON's `pdfUrl` points here only when the file is up to date |
+| GET ✅ | `/booklets/{token}` | A guest's private booklet (page `/booklet/:token`, fetched by `getBooklet`, not via `LIVE_MODULES`/mocks): `{ reference, title, subtitle, preparedFor, travellers, pax, startDate, endDate, duration, days, image, imageLarge, sections[], welcomeNote, signOff, consultant{name}, highlights[], stats{places,km,nights}, itinerary[{day,date,…same as /tours/{slug}}], stays[{hotel,city,nights,fromDay,checkIn,image}], currency, prices[{label,unit,amount}], priceNote, validUntil, inclusions[], exclusions[], goodToKnow, terms, pdfUrl, preview }`. 404 unknown/draft, 410 expired. `?expires=&signature=` = admin preview |
 | POST | `/inquiries` | body: `{ name, email, phone, country, date, travellers, tour, tour_slug, message }` → 201. Validation errors → 422 `{ errors: { field: [msg] } }` (Laravel default, shown under the fields) |
 
 Remaining admin scope (roadmap in `docs/backend-architecture.md`): guides, testimonials, FAQs,

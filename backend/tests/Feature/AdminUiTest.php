@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\Booklet;
 use App\Models\City;
 use App\Models\Destination;
 use App\Models\Inquiry;
@@ -37,9 +38,11 @@ final class AdminUiTest extends TestCase
         $point = Destination::factory()->create();
         $city = $point->city;
         $inquiry = Inquiry::factory()->create();
+        $booklet = Booklet::factory()->withDays()->create();
 
         $pages = [
             '/inquiries', '/inquiries/create', "/inquiries/{$inquiry->id}", "/inquiries/{$inquiry->id}/edit",
+            '/booklets', '/booklets/create', "/booklets/{$booklet->id}/edit", '/booklet-template',
             '/guests', '/guests/create', "/guests/{$inquiry->guest_id}/edit",
             '', '/cities', '/cities/create', "/cities/{$city->slug}/edit",
             '/destinations', '/destinations/create', "/destinations/{$point->slug}/edit",

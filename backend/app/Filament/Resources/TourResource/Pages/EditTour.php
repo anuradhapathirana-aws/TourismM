@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\TourResource\Pages;
 
+use App\Filament\Resources\BookletResource;
 use App\Filament\Resources\TourResource;
+use App\Models\Booklet;
 use App\Models\Tour;
 use Filament\Actions;
 use Filament\Notifications\Notification;
@@ -29,6 +31,13 @@ final class EditTour extends EditRecord
                     Notification::make()->success()->title('Draft copy created.')->send();
                     $this->redirect(TourResource::getUrl('edit', ['record' => $copy]));
                 }),
+            Actions\Action::make('booklet')
+                ->label('Create booklet')
+                ->icon('heroicon-o-book-open')
+                ->color('gray')
+                ->url(fn (Tour $record) => BookletResource::getUrl('create', ['tour' => $record->id]))
+                ->visible(fn (Tour $record) => ! $record->trashed())
+                ->authorize(fn () => auth()->user()?->can('create', Booklet::class)),
             Actions\DeleteAction::make(),
             Actions\RestoreAction::make(),
             Actions\ForceDeleteAction::make(),

@@ -74,6 +74,31 @@ export const getTestimonials = () => get('testimonials', '/testimonials', testim
 export const getFaqs = () => get('faqs', '/faqs', faqs)
 export const getActivities = () => get('activities', '/activities', activities)
 
+/**
+ * A guest's private journey booklet (GET /booklets/{token}). Never shared-cached or mock-backed: it is personal.
+ * `search` is the page's query string: only an admin preview signature (expires + signature) is forwarded,
+ * so staff can open drafts. The token never goes out as a Referer (no-referrer).
+ * Returns { status: 'ok', booklet } | { status: 'not-found' } | { status: 'expired' }; throws on other errors.
+ */
+export async function getBooklet(token, search = '') {
+  if (!apiConfigured || !/^[A-Za-z0-9]{20,64}$/.test(token || '')) return { status: 'not-found' }
+  const params = new URLSearchParams(search)
+  const preview = new URLSearchParams()
+  ;['expires', 'signature'].forEach((key) => params.has(key) && preview.set(key, params.get(key)))
+  const query = preview.toString() ? `?${preview}` : ''
+
+  const res = await fetch(`${API_URL}/booklets/${token}${query}`, {
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+    referrerPolicy: 'no-referrer',
+  })
+  if (res.status === 404) return { status: 'not-found' }
+  if (res.status === 410) return { status: 'expired' }
+  if (res.status === 429) throw Object.assign(new Error('Too many requests. Please wait a minute and refresh.'), { tooMany: true })
+  if (!res.ok) throw new Error(`Could not load your booklet (${res.status})`)
+  return { status: 'ok', booklet: unwrap(await res.json()) }
+}
+
 /** True when "Build your own journey" requests are POSTed to the API (otherwise they go to WhatsApp). */
 export const hasJourneyBackend = apiConfigured && LIVE_MODULES.has('journey-requests')
 
